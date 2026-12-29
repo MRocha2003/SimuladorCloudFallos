@@ -9,8 +9,15 @@ namespace SimuladorCloud.Client.Services;
 /// tiempos de descubrimiento y valores low-link sobre el grafo no dirigido
 /// subyacente a G=(V,E).
 /// Implementa RF-06.
-/// Complejidad temporal: O(V+E), gracias a listas de adyacencia construidas
-/// una sola vez por análisis.
+/// Complejidad temporal: la detección con Tarjan es O(V+E). El cálculo del
+/// impacto de los k SPOF detectados (AnalyzeAllImpacts) ejecuta dos
+/// recorridos O(V+E) por SPOF, por lo que su coste total es O(k·(V+E)),
+/// hasta O(V·(V+E)) en el peor caso. Las listas de adyacencia y los índices
+/// se construyen una sola vez y se reutilizan para todos los SPOF.
+/// Los SPOF son los puntos de articulación del grafo no dirigido subyacente:
+/// nodos cuya eliminación desconecta la topología. Un nodo cuya caída afecta
+/// en cascada a muchos componentes pero que forma parte de un ciclo no
+/// dirigido no es un punto de articulación y no se reporta como SPOF.
 /// HU-07: Detección automática de SPOFs.
 /// HU-08: Información de impacto de cada SPOF.
 /// </summary>
@@ -182,7 +189,7 @@ public class SpofDetectionService
             Dependents = new List<int>[n];
             for (int i = 0; i < n; i++) Dependents[i] = new List<int>();
             foreach (var e in graph.Edges)
-                if (e.IsActive && index.TryGetValue(e.SourceId, out int s) && index.TryGetValue(e.TargetId, out int t) && s != t)
+                if (index.TryGetValue(e.SourceId, out int s) && index.TryGetValue(e.TargetId, out int t) && s != t)
                     Dependents[t].Add(s);
 
             int stamp = NewStamp(), count = 0;
@@ -219,7 +226,7 @@ public class SpofDetectionService
             return result;
         }
 
-        /// <summary>BFS por las aristas activas entrantes: dependientes transitivos del nodo.</summary>
+        /// <summary>BFS por las aristas entrantes: dependientes transitivos del nodo.</summary>
         public List<int> TransitiveDependents(int origin)
         {
             int stamp  = NewStamp();

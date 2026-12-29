@@ -74,24 +74,27 @@
                 {
                     <!-- IT-4 · HU-08: información de impacto del SPOF -->
                     <div id="spof-impact" class="spof-impact mb-2">
-                        <strong>⚠ SPOF</strong>
+                        <strong>⚠ SPOF (punto de articulación)</strong>
+                        <div class="small text-muted">Se informan por separado dos efectos distintos de su caída.</div>
                         @if (impact.DisconnectedNodes.Count > 0)
                         {
-                            <div>Su caída desconectaría @impact.DisconnectedNodes.Count nodo(s):
+                            <div id="spof-disconnected"><strong>Desconexión (grafo no dirigido):</strong> su caída desconectaría @impact.DisconnectedNodes.Count nodo(s):
                                 @string.Join(", ", impact.DisconnectedNodes.Select(NameOf)).</div>
                         }
                         else
                         {
-                            <div>Su caída dividiría la arquitectura en @impact.ComponentsAfterRemoval partes.</div>
+                            <div id="spof-disconnected"><strong>Desconexión (grafo no dirigido):</strong> su caída dividiría la arquitectura en @impact.ComponentsAfterRemoval partes.</div>
                         }
-                        <div>Si falla, la cascada afectaría a @impact.CascadeAffected.Count nodo(s)@(impact.CascadeAffected.Count > 0 ? ": " + string.Join(", ", impact.CascadeAffected.Select(NameOf)) : "").</div>
+                        <div id="spof-cascade"><strong>Cascada (dependencias):</strong> si falla, la cascada afectaría a @impact.CascadeAffected.Count nodo(s)@(impact.CascadeAffected.Count > 0 ? ": " + string.Join(", ", impact.CascadeAffected.Select(NameOf)) : "").</div>
                     </div>
                 }
                 <input id="edit-node-name" class="form-control mb-2" @bind="_editName" />
-                <select id="edit-node-type" class="form-control mb-2" @bind="_editType">
+                @* El atributo selected y la clave por nodo garantizan que el desplegable muestre
+                   el tipo real del nodo seleccionado y no la primera opción (Service). *@
+                <select @key="SelectedVertex.Id" id="edit-node-type" class="form-control mb-2" @bind="_editType">
                     @foreach (NodeType type in Enum.GetValues<NodeType>())
                     {
-                        <option value="@type">@type</option>
+                        <option value="@type" selected="@(type == _editType)">@type</option>
                     }
                 </select>
                 <button id="btn-edit-node" class="btn btn-outline-primary w-100 mb-2" @onclick="SaveNodeChanges">
@@ -113,10 +116,29 @@
                     <option value="@vertex.Id">@vertex.Name (@vertex.NodeType)</option>
                 }
             </select>
+            <!-- HU-05 · RF-04: fallos simultáneos en varios nodos -->
+            <button id="btn-add-origin" class="btn btn-outline-danger btn-sm w-100 mb-2"
+                    @onclick="AddExtraOrigin"
+                    disabled="@string.IsNullOrEmpty(_selectedNodeId)">
+                + Agregar como fallo simultáneo
+            </button>
+            @if (_extraOrigins.Count > 0)
+            {
+                <div id="extra-origins" class="small mb-2">
+                    <div class="text-muted">Fallos simultáneos adicionales:</div>
+                    @foreach (var id in _extraOrigins)
+                    {
+                        <span class="badge bg-light text-dark border me-1 mb-1 extra-origin">
+                            @NameOf(id)
+                            <button class="btn btn-sm btn-link p-0 ms-1 text-danger" title="Quitar" @onclick="() => RemoveExtraOrigin(id)">✕</button>
+                        </span>
+                    }
+                </div>
+            }
             <button id="btn-simulate" class="btn btn-danger w-100 mb-2"
                     @onclick="RunCascadeSimulation"
                     disabled="@string.IsNullOrEmpty(_selectedNodeId)">
-                ▶ Simular cascada
+                ▶ Simular cascada@(_extraOrigins.Count > 0 ? $" ({_extraOrigins.Count + 1} orígenes)" : "")
             </button>
             <button id="btn-spof" class="btn btn-warning w-100 mb-2" @onclick="DetectSpofs">
                 🔍 Detectar SPOFs y rutas críticas
@@ -288,7 +310,6 @@
         <!-- IT-4 · HU-08: leyenda de marcadores -->
         <div id="legend" class="legend">
             <span class="legend-item" style="color:#2F855A">● Operativo</span>
-            <span class="legend-item" style="color:#D69E2E">● Degradado</span>
             <span class="legend-item" style="color:#E53E3E">● Fallido</span>
             <span class="legend-item" style="color:#E53E3E">→ Propagación de la cascada</span>
             <span class="legend-item" style="color:#805AD5">▬ Ruta crítica</span>
@@ -308,11 +329,43 @@
                 <ul id="edge-list" class="list-unstyled mb-0 small" style="max-height:160px; overflow-y:auto;">
                     @foreach (var edge in GraphService.Graph.Edges)
                     {
-                        <li class="d-flex justify-content-between align-items-center border-bottom py-1">
-                            <span>@NameOf(edge.SourceId) → @NameOf(edge.TargetId)</span>
-                            <button class="btn btn-sm btn-link text-danger p-0 btn-delete-edge"
-                                    @onclick="() => DeleteEdge(edge.Id)">eliminar</button>
-                        </li>
+                        if (edge.Id == _editingEdgeId)
+                        {
+                            <!-- HU-02 · RF-03: modificar el origen o el destino de una dependencia -->
+                            <li id="edge-edit-row" class="border-bottom py-1">
+                                <div class="d-flex gap-1 align-items-center">
+                                    <select id="edit-edge-source" class="form-control form-control-sm" @bind="_editEdgeSourceId">
+                                        @foreach (var vertex in GraphService.Graph.Vertices)
+                                        {
+                                            <option value="@vertex.Id" selected="@(vertex.Id == _editEdgeSourceId)">@vertex.Name</option>
+                                        }
+                                    </select>
+                                    <span>→</span>
+                                    <select id="edit-edge-target" class="form-control form-control-sm" @bind="_editEdgeTargetId">
+                                        @foreach (var vertex in GraphService.Graph.Vertices)
+                                        {
+                                            <option value="@vertex.Id" selected="@(vertex.Id == _editEdgeTargetId)">@vertex.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="d-flex gap-2 mt-1">
+                                    <button id="btn-save-edge" class="btn btn-sm btn-outline-primary py-0" @onclick="SaveEdgeChanges">guardar</button>
+                                    <button id="btn-cancel-edge" class="btn btn-sm btn-link p-0" @onclick="CancelEdgeEdit">cancelar</button>
+                                </div>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="d-flex justify-content-between align-items-center border-bottom py-1">
+                                <span>@NameOf(edge.SourceId) → @NameOf(edge.TargetId)</span>
+                                <span class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-link p-0 btn-edit-edge"
+                                            @onclick="() => StartEdgeEdit(edge.Id)">editar</button>
+                                    <button class="btn btn-sm btn-link text-danger p-0 btn-delete-edge"
+                                            @onclick="() => DeleteEdge(edge.Id)">eliminar</button>
+                                </span>
+                            </li>
+                        }
                     }
                 </ul>
             }
@@ -351,10 +404,6 @@
                         <span class="metric-label">Operativos</span>
                     </div>
                     <div class="metric">
-                        <span id="count-degraded" class="metric-value" style="color:#D69E2E">@GraphService.Graph.DegradedCount</span>
-                        <span class="metric-label">Degradados</span>
-                    </div>
-                    <div class="metric">
                         <span id="count-failed" class="metric-value" style="color:#E53E3E">@GraphService.Graph.FailedCount</span>
                         <span class="metric-label">Fallidos</span>
                     </div>
@@ -362,7 +411,8 @@
 
                 @if (_lastResult.Type == SimulationType.CascadeFailure)
                 {
-                    <p class="mb-1"><strong>Origen del fallo:</strong> @NameOf(_lastResult.FailureOrigin)</p>
+                    <p id="failure-origins" class="mb-1"><strong>@(_lastResult.FailureOrigins.Count > 1 ? "Orígenes del fallo:" : "Origen del fallo:")</strong>
+                        @string.Join(", ", (_lastResult.FailureOrigins.Count > 0 ? _lastResult.FailureOrigins : new List<string> { _lastResult.FailureOrigin }).Select(NameOf))</p>
                     <p id="affected-count" class="mb-1"><strong>Nodos afectados:</strong>
                         @_lastResult.AffectedCount de @GraphService.Graph.NodeCount
                         (@_lastResult.AffectedPercent.ToString("F1")%)
@@ -380,6 +430,10 @@
                 }
 
                 <h6 class="mt-2">SPOFs (@_spofImpacts.Count)</h6>
+                <p id="spof-note" class="small text-muted mb-1">
+                    Puntos de articulación del grafo no dirigido. Un nodo con gran impacto en cascada que forma
+                    parte de un ciclo no aparece aquí: revise la simulación de cascada.
+                </p>
                 @if (_spofImpacts.Count == 0)
                 {
                     <p class="small text-muted">No se detectaron puntos únicos de fallo.</p>
@@ -391,7 +445,7 @@
                         {
                             <li>
                                 <a href="javascript:void(0)" @onclick="() => SelectNode(impact.VertexId)">@impact.VertexName</a>
-                                (@impact.NodeType) — impacto: @impact.CriticalityScore nodo(s)
+                                (@impact.NodeType) — @impact.DisconnectedNodes.Count desconectado(s) · @impact.CascadeAffected.Count en cascada
                             </li>
                         }
                     </ul>
@@ -453,6 +507,10 @@
     private List<SpofImpact>   _spofImpacts   = new();
     private List<CriticalPath> _criticalPaths = new();
     private List<VisualAlert>  _alerts        = new();
+    private List<string>       _extraOrigins  = new();
+    private string   _editingEdgeId   = string.Empty;
+    private string   _editEdgeSourceId = string.Empty;
+    private string   _editEdgeTargetId = string.Empty;
 
     // Estado del arrastre (drag & drop)
     private string? _dragId;
@@ -497,7 +555,41 @@
             GraphService.AddEdge(_edgeSourceId, _edgeTargetId);
     }
 
-    private void DeleteEdge(string edgeId) => GraphService.RemoveEdge(edgeId);
+    private void DeleteEdge(string edgeId)
+    {
+        if (edgeId == _editingEdgeId) CancelEdgeEdit();
+        GraphService.RemoveEdge(edgeId);
+    }
+
+    private void StartEdgeEdit(string edgeId)
+    {
+        var edge = GraphService.Graph.GetEdge(edgeId);
+        if (edge is null) return;
+        _editingEdgeId    = edge.Id;
+        _editEdgeSourceId = edge.SourceId;
+        _editEdgeTargetId = edge.TargetId;
+    }
+
+    private void CancelEdgeEdit() => _editingEdgeId = string.Empty;
+
+    private void SaveEdgeChanges()
+    {
+        var validation = GraphService.UpdateEdge(_editingEdgeId, _editEdgeSourceId, _editEdgeTargetId);
+        _edgeOk = validation == EdgeValidation.Valid;
+        _edgeMessage = validation switch
+        {
+            EdgeValidation.Valid         => $"Dependencia modificada: {NameOf(_editEdgeSourceId)} → {NameOf(_editEdgeTargetId)}",
+            EdgeValidation.SelfLoop      => "Un nodo no puede depender de sí mismo.",
+            EdgeValidation.Duplicate     => "Esa dependencia ya existe.",
+            _                            => "No se pudo modificar la dependencia."
+        };
+        if (_edgeOk)
+        {
+            _editingEdgeId = string.Empty;
+            GraphService.ResetSimulation();
+            ClearResults();
+        }
+    }
 
     private void SelectNode(string id)
     {
@@ -522,6 +614,7 @@
     private void DeleteSelectedNode()
     {
         if (SelectedVertex is null) return;
+        _extraOrigins.Remove(_selectedNodeId);
         GraphService.RemoveVertex(_selectedNodeId);
         _selectedNodeId = string.Empty;
         ClearResults();
@@ -565,18 +658,53 @@
     /// SPOFs y rutas críticas para generar el reporte completo (HU-09) y las
     /// alertas (HU-12).
     /// </summary>
-    private void RunCascadeSimulation()
+    private async Task RunCascadeSimulation()
     {
         if (string.IsNullOrEmpty(_selectedNodeId)) return;
-        var result = CascadeService.SimulateCascade(_selectedNodeId);
+        var origins = new List<string> { _selectedNodeId };
+        origins.AddRange(_extraOrigins.Where(id => id != _selectedNodeId && GraphService.Graph.GetVertex(id) is not null));
+        var result = CascadeService.SimulateCascade(origins);
         Analyze(result);
+        await SaveHistory(result);
     }
 
     /// <summary>Análisis de SPOFs y rutas críticas sin inyectar fallos (HU-07, HU-08).</summary>
-    private void DetectSpofs()
+    private async Task DetectSpofs()
     {
         GraphService.ResetSimulation();
-        Analyze(new SimulationResult { Type = SimulationType.SpofAnalysis });
+        var result = new SimulationResult { Type = SimulationType.SpofAnalysis };
+        Analyze(result);
+        await SaveHistory(result);
+    }
+
+    private void AddExtraOrigin()
+    {
+        if (string.IsNullOrEmpty(_selectedNodeId) || _extraOrigins.Contains(_selectedNodeId)) return;
+        _extraOrigins.Add(_selectedNodeId);
+    }
+
+    private void RemoveExtraOrigin(string id) => _extraOrigins.Remove(id);
+
+    /// <summary>
+    /// Guarda el resultado en el historial de localStorage con los nombres de
+    /// los nodos, para poder consultarlo después sin la topología (RF-10).
+    /// </summary>
+    private async Task SaveHistory(SimulationResult result)
+    {
+        var graph = GraphService.Graph;
+        result.TopologyName  = graph.Name;
+        result.TotalNodes    = graph.NodeCount;
+        result.OriginNames   = result.FailureOrigins.Select(NameOf).ToList();
+        result.AffectedNames = result.AffectedNodes.Select(NameOf).ToList();
+        result.SpofNames     = result.SpofList.Select(NameOf).ToList();
+        try
+        {
+            await StorageService.SaveResultAsync(result);
+        }
+        catch (Exception)
+        {
+            // El historial es auxiliar: si el almacenamiento local no está disponible, la simulación sigue siendo válida.
+        }
     }
 
     private void Analyze(SimulationResult result)
@@ -615,6 +743,7 @@
     private void ResetSimulation()
     {
         GraphService.ResetSimulation();
+        _extraOrigins.Clear();
         ClearResults();
     }
 

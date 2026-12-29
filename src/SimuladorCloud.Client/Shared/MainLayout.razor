@@ -11,10 +11,11 @@
             </div>
         </div>
         <nav class="navbar-links">
-            <a href="simulator" class="nav-link">🖥 Simulador</a>
-            <a href="topologies" class="nav-link">📂 Topologías</a>
-            <a href="validation" class="nav-link">✔ Validación</a>
-            <a href="about" class="nav-link">ℹ Acerca de</a>
+            <NavLink href="simulator" class="nav-link">🖥 Simulador</NavLink>
+            <NavLink href="topologies" class="nav-link">📂 Topologías</NavLink>
+            <NavLink href="history" class="nav-link">🕘 Historial</NavLink>
+            <NavLink href="validation" class="nav-link">✔ Validación</NavLink>
+            <NavLink href="about" class="nav-link">ℹ Acerca de</NavLink>
         </nav>
         <div class="navbar-badge">
             <span class="badge-sandbox">🔒 SANDBOX</span>
@@ -113,6 +114,25 @@
     .nav-link:hover {
         background: rgba(255,255,255,0.12);
         color: white;
+    }
+
+    /* Contraste del enlace activo y del enlace con foco: Bootstrap aplica un
+       color oscuro a .nav-link:focus que no se lee sobre el fondo azul marino. */
+    .navbar-links .nav-link,
+    .navbar-links .nav-link:focus,
+    .navbar-links .nav-link:visited {
+        color: #CBD5E1;
+    }
+
+    .navbar-links .nav-link:hover,
+    .navbar-links .nav-link.active {
+        background: rgba(255,255,255,0.18);
+        color: #FFFFFF;
+    }
+
+    .navbar-links .nav-link:focus-visible {
+        outline: 2px solid #00A8CC;
+        outline-offset: 2px;
     }
 
     .badge-sandbox {

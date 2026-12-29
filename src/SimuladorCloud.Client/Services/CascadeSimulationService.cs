@@ -4,12 +4,13 @@ using System.Diagnostics;
 namespace SimuladorCloud.Client.Services;
 
 /// <summary>
-/// Servicio de simulación de fallos en cascada mediante algoritmo BFS/DFS.
+/// Servicio de simulación de fallos en cascada mediante un recorrido en
+/// anchura (BFS) en sentido inverso a las dependencias.
 /// Implementa RF-04, RF-05 y RF-12.
 /// Opera íntegramente en WebAssembly — sin conexión a nubes reales.
 /// Complejidad temporal: O(V+E).
 /// HU-05: Inyección controlada de fallos.
-/// HU-06: Propagación BFS/DFS de fallos en cascada.
+/// HU-06: Propagación de fallos en cascada por BFS inverso.
 /// </summary>
 public class CascadeSimulationService
 {
@@ -23,32 +24,53 @@ public class CascadeSimulationService
     }
 
     /// <summary>
-    /// Ejecuta la simulación de fallo en cascada a partir del nodo inicial.
+    /// Ejecuta la simulación de fallo en cascada a partir de un nodo inicial.
     /// </summary>
     /// <param name="originVertexId">ID del nodo donde se inyecta el fallo.</param>
     /// <returns>Resultado de la simulación con nodos afectados y métricas.</returns>
-    public SimulationResult SimulateCascade(string originVertexId)
-    {
-        var graph  = _graphService.Graph;
-        var origin = graph.GetVertex(originVertexId);
+    public SimulationResult SimulateCascade(string originVertexId) =>
+        SimulateCascade(new[] { originVertexId });
 
-        if (origin is null)
-            return new SimulationResult { FailureOrigin = originVertexId };
+    /// <summary>
+    /// Ejecuta la simulación de fallos simultáneos en uno o varios nodos
+    /// (HU-05, RF-04). Todos los orígenes se marcan como fallidos y la cascada
+    /// se propaga desde ellos con un único recorrido en anchura (BFS) en
+    /// sentido inverso a las dependencias, por lo que la complejidad sigue
+    /// siendo O(V+E). Los nodos de origen no se cuentan como afectados.
+    /// </summary>
+    /// <param name="originVertexIds">IDs de los nodos donde se inyectan los fallos.</param>
+    /// <returns>Resultado de la simulación con nodos afectados y métricas.</returns>
+    public SimulationResult SimulateCascade(IEnumerable<string> originVertexIds)
+    {
+        var graph   = _graphService.Graph;
+        var origins = originVertexIds.Distinct()
+                                     .Select(id => graph.GetVertex(id))
+                                     .Where(v => v is not null)
+                                     .Cast<Vertex>()
+                                     .ToList();
+
+        if (origins.Count == 0)
+        {
+            var missing = originVertexIds.FirstOrDefault() ?? string.Empty;
+            return new SimulationResult { FailureOrigin = missing, FailureOrigins = new List<string> { missing } };
+        }
 
         var stopwatch = Stopwatch.StartNew();
 
         // Reiniciar estado de simulación anterior
         graph.ResetSimulation();
 
-        // Marcar nodo inicial como fallido (HU-05)
-        origin.Status = NodeStatus.Failed;
-        graph.FailedNodes.Add(origin.Id);
+        // Marcar los nodos iniciales como fallidos (HU-05)
+        var queue = new Queue<string>();
+        foreach (var origin in origins)
+        {
+            origin.Status = NodeStatus.Failed;
+            graph.FailedNodes.Add(origin.Id);
+            queue.Enqueue(origin.Id);
+        }
 
         // BFS para propagar el fallo en cascada (HU-06)
-        var affected = new HashSet<string>();
-        var queue    = new Queue<string>();
-        queue.Enqueue(originVertexId);
-
+        var affected = new List<string>();
         while (queue.Count > 0)
         {
             var currentId = queue.Dequeue();
@@ -77,21 +99,19 @@ public class CascadeSimulationService
         stopwatch.Stop();
 
         int    totalNodes      = graph.NodeCount;
-        int    affectedCount   = affected.Count;
         double affectedPercent = totalNodes > 0
-            ? (affectedCount / (double)totalNodes) * 100.0
+            ? (affected.Count / (double)totalNodes) * 100.0
             : 0.0;
 
-        var result = new SimulationResult
+        return new SimulationResult
         {
             Type            = SimulationType.CascadeFailure,
-            FailureOrigin   = originVertexId,
-            AffectedNodes   = affected.ToList(),
+            FailureOrigin   = origins[0].Id,
+            FailureOrigins  = origins.Select(o => o.Id).ToList(),
+            AffectedNodes   = affected,
             AffectedPercent = affectedPercent,
             ExecutionTimeMs = stopwatch.Elapsed.TotalMilliseconds
         };
-
-        return result;
     }
 
     /// <summary>

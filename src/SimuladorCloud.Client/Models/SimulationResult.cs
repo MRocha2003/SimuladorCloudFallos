@@ -12,8 +12,26 @@ public class SimulationResult
     /// <summary>Tipo de simulación ejecutada.</summary>
     public SimulationType Type { get; set; } = SimulationType.CascadeFailure;
 
-    /// <summary>ID del nodo donde se inyectó el fallo inicial.</summary>
+    /// <summary>ID del nodo donde se inyectó el fallo inicial (el primero, si hay varios).</summary>
     public string FailureOrigin { get; set; } = string.Empty;
+
+    /// <summary>IDs de todos los nodos donde se inyectó un fallo (fallos múltiples, HU-05).</summary>
+    public List<string> FailureOrigins { get; set; } = new();
+
+    /// <summary>Nombre de la topología sobre la que se ejecutó la simulación (historial).</summary>
+    public string TopologyName { get; set; } = string.Empty;
+
+    /// <summary>Número total de nodos de la topología al ejecutar la simulación (historial).</summary>
+    public int TotalNodes { get; set; }
+
+    /// <summary>Nombres de los nodos de origen del fallo, para consultar el historial sin la topología.</summary>
+    public List<string> OriginNames { get; set; } = new();
+
+    /// <summary>Nombres de los nodos afectados, para consultar el historial sin la topología.</summary>
+    public List<string> AffectedNames { get; set; } = new();
+
+    /// <summary>Nombres de los SPOF detectados, para consultar el historial sin la topología.</summary>
+    public List<string> SpofNames { get; set; } = new();
 
     /// <summary>Lista de IDs de nodos afectados por la propagación en cascada.</summary>
     public List<string> AffectedNodes { get; set; } = new();

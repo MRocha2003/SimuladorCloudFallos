@@ -24,7 +24,7 @@ public class AlgorithmValidationServiceTests
     [InlineData(1, 3)]
     [InlineData(2, 14)]
     [InlineData(3, 33)]
-    public void Spofs_CoincidenConLaVerificacionManual(int scenario, int expectedSpofs)
+    public void Spofs_CoincidenConLosValoresDeReferencia(int scenario, int expectedSpofs)
     {
         var r = _service.Run(scenario);
 
@@ -81,5 +81,38 @@ public class AlgorithmValidationServiceTests
     public void FueraDelNavegador_NoSeReportaWebAssembly()
     {
         Assert.False(AlgorithmValidationService.RunningInBrowser);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Cascadas_ComparanElConjuntoExactoDeNodos(int scenario)
+    {
+        var r = _service.Run(scenario);
+
+        Assert.All(r.CascadeChecks, c =>
+        {
+            Assert.Equal(c.ExpectedNodes, c.ActualNodes);
+            Assert.Empty(c.MissingNodes);
+            Assert.Empty(c.UnexpectedNodes);
+        });
+    }
+
+    [Fact]
+    public void CascadeCheck_MismoNumeroDeNodosPeroDistintos_NoSeSupera()
+    {
+        var check = new SimuladorCloud.Client.Models.CascadeCheck
+        {
+            Origin        = "X",
+            ExpectedNodes = new() { "A", "B" },
+            ActualNodes   = new() { "A", "C" }
+        };
+
+        Assert.Equal(check.ExpectedAffected, check.ActualAffected);
+        Assert.False(check.Passed);
+        Assert.Equal(new[] { "B" }, check.MissingNodes);
+        Assert.Equal(new[] { "C" }, check.UnexpectedNodes);
     }
 }

@@ -258,4 +258,113 @@ public class SimulatorPageTests : TestContext
 
         JSInterop.VerifyInvoke("navigator.clipboard.writeText");
     }
+
+    // ── Corrección del selector «Tipo» del nodo seleccionado ────────────────
+
+    [Fact]
+    public void SeleccionarNodo_ElSelectorTipoMuestraSuTipoReal()
+    {
+        var db = _graph.AddVertex("Product DB", NodeType.Database);
+        var lb = _graph.AddVertex("Load Balancer B", NodeType.LoadBalancer, 300, 300);
+        var cut = Render();
+
+        cut.Find($"g[data-node-id='{db.Id}']").Click();
+        Assert.Equal(NodeType.Database.ToString(), cut.Find("#edit-node-type option[selected]").GetAttribute("value"));
+
+        cut.Find($"g[data-node-id='{lb.Id}']").Click();
+        Assert.Equal(NodeType.LoadBalancer.ToString(), cut.Find("#edit-node-type option[selected]").GetAttribute("value"));
+        Assert.Single(cut.FindAll("#edit-node-type option[selected]"));
+    }
+
+    [Fact]
+    public void GuardarCambios_SinTocarElTipo_NoSobrescribeElTipoReal()
+    {
+        var db = _graph.AddVertex("Product DB", NodeType.Database);
+        var cut = Render();
+
+        cut.Find($"g[data-node-id='{db.Id}']").Click();
+        cut.Find("#edit-node-name").Change("Product DB principal");
+        cut.Find("#btn-edit-node").Click();
+
+        Assert.Equal("Product DB principal", db.Name);
+        Assert.Equal(NodeType.Database, db.NodeType);
+    }
+
+    // ── HU-02 · RF-03: editar una dependencia desde el listado ──────────────
+
+    [Fact]
+    public void EditarArista_CambiaElDestinoDesdeElListado()
+    {
+        var a = _graph.AddVertex("A", NodeType.Service);
+        var b = _graph.AddVertex("B", NodeType.Database, 300, 100);
+        var c = _graph.AddVertex("C", NodeType.Database, 300, 300);
+        var edge = _graph.AddEdge(a.Id, b.Id)!;
+        var cut = Render();
+
+        cut.Find(".btn-edit-edge").Click();
+        cut.Find("#edit-edge-target").Change(c.Id);
+        cut.Find("#btn-save-edge").Click();
+
+        Assert.Equal(c.Id, edge.TargetId);
+        Assert.Contains("modificada", cut.Find("#edge-message").TextContent);
+        Assert.Empty(cut.FindAll("#edge-edit-row"));
+    }
+
+    [Fact]
+    public void EditarArista_HaciaUnAutoBucle_SeRechaza()
+    {
+        var a = _graph.AddVertex("A", NodeType.Service);
+        var b = _graph.AddVertex("B", NodeType.Database, 300, 100);
+        var edge = _graph.AddEdge(a.Id, b.Id)!;
+        var cut = Render();
+
+        cut.Find(".btn-edit-edge").Click();
+        cut.Find("#edit-edge-target").Change(a.Id);
+        cut.Find("#btn-save-edge").Click();
+
+        Assert.Equal(b.Id, edge.TargetId);
+        Assert.Contains("sí mismo", cut.Find("#edge-message").TextContent);
+    }
+
+    // ── HU-05 · RF-04: fallos simultáneos desde la interfaz ─────────────────
+
+    [Fact]
+    public void FallosSimultaneos_SeSimulanDesdeLaInterfaz()
+    {
+        _graph.LoadPredefinedTopology(0);
+        var userDb    = TestGraphs.ByName(_graph, "User DB");
+        var productDb = TestGraphs.ByName(_graph, "Product DB");
+        var cut = Render();
+
+        cut.Find("#sim-origin").Change(userDb.Id);
+        cut.Find("#btn-add-origin").Click();
+        cut.Find("#sim-origin").Change(productDb.Id);
+        cut.Find("#btn-simulate").Click();
+
+        var origins = cut.Find("#failure-origins").TextContent;
+        Assert.Contains("User DB", origins);
+        Assert.Contains("Product DB", origins);
+        Assert.Contains("5 de 8", cut.Find("#affected-count").TextContent);
+    }
+
+    // ── RF-10: cada simulación queda en el historial de localStorage ───────
+
+    [Fact]
+    public async Task Simular_GuardaElResultadoEnElHistorial()
+    {
+        _graph.LoadPredefinedTopology(0);
+        var productDb = TestGraphs.ByName(_graph, "Product DB");
+        var cut = Render();
+
+        cut.Find("#sim-origin").Change(productDb.Id);
+        cut.Find("#btn-simulate").Click();
+
+        var historial = await new TopologyStorageService(_store).GetResultListAsync();
+        var r = Assert.Single(historial);
+        Assert.Equal(_graph.Graph.Name, r.TopologyName);
+        Assert.Equal(new[] { "Product DB" }, r.OriginNames);
+        Assert.Equal(5, r.AffectedNames.Count);
+        Assert.Equal(new[] { "Cache Service" }, r.SpofNames);
+        Assert.Equal(8, r.TotalNodes);
+    }
 }

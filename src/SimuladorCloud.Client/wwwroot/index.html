@@ -91,6 +91,21 @@
     <!-- Blazor WebAssembly runtime -->
     <script src="_framework/blazor.webassembly.js"></script>
 
+    <!-- Descarga de topologías exportadas en JSON (HU-04): se genera en el propio navegador -->
+    <script>
+        window.simuladorDownload = function (fileName, content) {
+            const blob = new Blob([content], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        };
+    </script>
+
     <!-- Service worker: funcionamiento sin conexión una vez cargada la aplicación (IT-8 · HU-15) -->
     <script>
         if ('serviceWorker' in navigator) {

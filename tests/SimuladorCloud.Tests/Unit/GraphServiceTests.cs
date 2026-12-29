@@ -91,7 +91,6 @@ public class GraphServiceTests
         Assert.NotNull(edge);
         Assert.Equal(a.Id, edge!.SourceId);
         Assert.Equal(b.Id, edge.TargetId);
-        Assert.Equal(1.0, edge.Weight);
         Assert.True(service.Graph.EdgeExists(a.Id, b.Id));
         Assert.False(service.Graph.EdgeExists(b.Id, a.Id));
     }
@@ -229,5 +228,50 @@ public class GraphServiceTests
         Assert.Equal(new[] { c.Id }, g.GetDependencies(b.Id).Select(v => v.Id));
         Assert.Empty(g.GetDependents(a.Id));
         Assert.Empty(g.GetDependencies(c.Id));
+    }
+
+    // ── HU-02 · RF-03: modificar una dependencia existente ──────────────────
+
+    [Fact]
+    public void UpdateEdge_CambiaElDestinoDeLaDependencia()
+    {
+        var (service, a, b, c) = TestGraphs.Chain();
+        var edge = service.Graph.Edges.Single(e => e.SourceId == a.Id);
+
+        var result = service.UpdateEdge(edge.Id, a.Id, c.Id);
+
+        Assert.Equal(EdgeValidation.Valid, result);
+        Assert.Equal(c.Id, edge.TargetId);
+        Assert.True(service.Graph.EdgeExists(a.Id, c.Id));
+        Assert.False(service.Graph.EdgeExists(a.Id, b.Id));
+        Assert.Equal(2, service.Graph.EdgeCount);
+    }
+
+    [Fact]
+    public void UpdateEdge_RechazaAutoBucleYDuplicado()
+    {
+        var (service, a, b, c) = TestGraphs.Chain();
+        var ab = service.Graph.Edges.Single(e => e.SourceId == a.Id);
+
+        Assert.Equal(EdgeValidation.SelfLoop, service.UpdateEdge(ab.Id, a.Id, a.Id));
+        Assert.Equal(EdgeValidation.Duplicate, service.UpdateEdge(ab.Id, b.Id, c.Id));   // B→C ya existe
+        Assert.Equal(b.Id, ab.TargetId);                                                   // sin cambios
+    }
+
+    [Fact]
+    public void UpdateEdge_AristaInexistente_DevuelveMissingEdge()
+    {
+        var (service, a, b, _) = TestGraphs.Chain();
+
+        Assert.Equal(EdgeValidation.MissingEdge, service.UpdateEdge("no-existe", a.Id, b.Id));
+    }
+
+    [Fact]
+    public void UpdateEdge_SinCambios_EsValida()
+    {
+        var (service, a, b, _) = TestGraphs.Chain();
+        var ab = service.Graph.Edges.Single(e => e.SourceId == a.Id);
+
+        Assert.Equal(EdgeValidation.Valid, service.UpdateEdge(ab.Id, a.Id, b.Id));
     }
 }

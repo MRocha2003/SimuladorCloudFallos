@@ -136,4 +136,63 @@ public class TopologyStorageServiceTests
         await _storage.ClearResultsAsync();
         Assert.Empty(await _storage.GetResultListAsync());
     }
+
+    // ── HU-04: exportación e importación JSON ───────────────────────────────
+
+    [Fact]
+    public void ExportarEImportar_ConservaNodosAristasYPosiciones()
+    {
+        var graph = new GraphService();
+        graph.LoadPredefinedTopology(1);
+        new CascadeSimulationService(graph).SimulateCascade(TestGraphs.ByName(graph, "Product DB").Id);
+
+        var json      = _storage.ExportTopologyJson(graph.Graph);
+        var importada = _storage.ImportTopologyJson(json);
+
+        Assert.Equal(20, importada.NodeCount);
+        Assert.Equal(28, importada.EdgeCount);
+        Assert.NotEqual(graph.Graph.TopologyId, importada.TopologyId);   // no sobrescribe la original
+        Assert.All(importada.Vertices, v => Assert.Equal(NodeStatus.Operative, v.Status));
+        var original = TestGraphs.ByName(graph, "API Gateway");
+        var copia    = importada.Vertices.Single(v => v.Name == "API Gateway");
+        Assert.Equal(original.PositionX, copia.PositionX);
+        Assert.Equal(original.PositionY, copia.PositionY);
+    }
+
+    [Theory]
+    [InlineData("{esto no es json")]
+    [InlineData("{\"Vertices\": []}")]
+    [InlineData("{\"Vertices\": [{\"Id\":\"a\"},{\"Id\":\"a\"}]}")]
+    [InlineData("{\"Vertices\": [{\"Id\":\"a\"}], \"Edges\": [{\"SourceId\":\"a\",\"TargetId\":\"x\"}]}")]
+    public void Importar_ContenidoInvalido_LanzaInvalidDataException(string json)
+    {
+        Assert.Throws<InvalidDataException>(() => _storage.ImportTopologyJson(json));
+    }
+
+    [Fact]
+    public void Importar_DescartaAutoBuclesYDuplicados()
+    {
+        const string json = "{\"Name\":\"T\",\"Vertices\":[{\"Id\":\"a\",\"Name\":\"A\"},{\"Id\":\"b\",\"Name\":\"B\"}]," +
+                            "\"Edges\":[{\"SourceId\":\"a\",\"TargetId\":\"b\"},{\"SourceId\":\"a\",\"TargetId\":\"b\"},{\"SourceId\":\"a\",\"TargetId\":\"a\"}]}";
+
+        var graph = _storage.ImportTopologyJson(json);
+
+        var edge = Assert.Single(graph.Edges);
+        Assert.Equal(("a", "b"), (edge.SourceId, edge.TargetId));
+    }
+
+    // ── RF-10: historial de resultados entre sesiones ───────────────────────
+
+    [Fact]
+    public async Task Historial_SeRecuperaEnUnaNuevaSesionDelMasRecienteAlMasAntiguo()
+    {
+        await _storage.SaveResultAsync(new SimulationResult { TopologyName = "Antigua", Timestamp = DateTime.UtcNow.AddMinutes(-5) });
+        await _storage.SaveResultAsync(new SimulationResult { TopologyName = "Reciente", Timestamp = DateTime.UtcNow, OriginNames = { "Product DB" } });
+
+        // Una nueva instancia del servicio sobre el mismo almacén simula reabrir el navegador.
+        var historial = await new TopologyStorageService(_store).GetResultListAsync();
+
+        Assert.Equal(new[] { "Reciente", "Antigua" }, historial.Select(r => r.TopologyName));
+        Assert.Equal(new[] { "Product DB" }, historial[0].OriginNames);
+    }
 }

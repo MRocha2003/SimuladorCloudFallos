@@ -69,6 +69,10 @@ public class SimulatorAnalysisTests : TestContext
         Assert.Contains("desconectaría 1 nodo(s)", info);
         Assert.Contains("Storage", info);
         Assert.Contains("afectaría a 2 nodo(s)", info);
+        // Las dos métricas se presentan por separado (desconexión y cascada).
+        Assert.Contains("1 nodo(s)", cut.Find("#spof-disconnected").TextContent);
+        Assert.Contains("2 nodo(s)", cut.Find("#spof-cascade").TextContent);
+        Assert.Contains("1 desconectado(s) · 2 en cascada", cut.Find("#spof-list").TextContent);
     }
 
     [Fact]
@@ -121,7 +125,7 @@ public class SimulatorAnalysisTests : TestContext
         Simulate(cut, TestGraphs.ByName(_graph, "Product DB").Id);
 
         Assert.Equal("2", cut.Find("#count-operative").TextContent.Trim());
-        Assert.Equal("0", cut.Find("#count-degraded").TextContent.Trim());
+        Assert.Empty(cut.FindAll("#count-degraded"));   // el estado Degradado se retiró del modelo
         Assert.Equal("6", cut.Find("#count-failed").TextContent.Trim());
         Assert.Contains("Cache Service", cut.Find("#spof-list").TextContent);
         Assert.Contains("(Service)", cut.Find("#spof-list").TextContent);

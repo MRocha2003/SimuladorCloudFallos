@@ -42,9 +42,27 @@
     <div class="card mb-3">
         <h5>Algoritmos Implementados</h5>
         <ul style="margin-top:8px; padding-left:20px; font-size:0.875rem;">
-            <li><strong>BFS/DFS de propagación en cascada</strong> — complejidad O(V+E) — IT-3</li>
-            <li><strong>Algoritmo de Tarjan (puntos de articulación)</strong> — detección de SPOFs O(V+E) — IT-4</li>
+            <li><strong>Propagación en cascada por BFS inverso</strong> (en sentido contrario a las dependencias) — O(V+E) — IT-3</li>
+            <li><strong>Algoritmo de Tarjan (puntos de articulación)</strong> — detección de SPOFs O(V+E); el impacto de los k SPOF detectados cuesta O(k·(V+E)) — IT-4</li>
             <li><strong>Rutas críticas</strong> — camino más largo sobre el grafo acíclico de dependencias, O(V+E) — IT-4/IT-5</li>
+        </ul>
+    </div>
+
+    <div id="model-limits" class="card mb-3">
+        <h5>Alcance del modelo</h5>
+        <ul style="margin-top:8px; padding-left:20px; font-size:0.875rem;">
+            <li><strong>Qué es un SPOF aquí:</strong> un punto de articulación del grafo tratado como no dirigido,
+                es decir, un nodo cuya eliminación divide la topología en partes desconectadas. Un nodo cuya
+                caída afecta en cascada a muchos componentes, pero que forma parte de un ciclo, no se reporta
+                como SPOF: revise también el resultado de la simulación de cascada.</li>
+            <li><strong>Impacto de un SPOF:</strong> se informa por separado el número de nodos que quedarían
+                desconectados (grafo no dirigido) y el número de nodos que fallarían en cascada (dependencias dirigidas).</li>
+            <li><strong>Sin redundancia:</strong> todas las dependencias son obligatorias. Si un servicio depende de
+                dos réplicas de una base de datos, la caída de cualquiera de ellas lo hace fallar; el simulador no
+                modela grupos de réplicas ni tolerancia k-de-n. Para representar réplicas, modélelas como un solo nodo.</li>
+            <li><strong>Rutas críticas con ciclos:</strong> para romper los ciclos se descartan aristas de retroceso,
+                que dependen del orden en que se creó la topología; dos topologías equivalentes creadas en distinto
+                orden pueden mostrar rutas críticas distintas.</li>
         </ul>
     </div>
 
@@ -66,7 +84,7 @@
         (".NET 8",               "Framework principal"),
         ("Blazor WebAssembly",   "UI + ejecución en cliente"),
         ("C# 12",                "Lenguaje de implementación"),
-        ("QuikGraph",            "Algoritmos de grafos"),
+        ("Algoritmos propios",   "Grafos sobre listas de adyacencia"),
         ("Blazored.LocalStorage","Persistencia en navegador"),
         ("SVG nativo",           "Visualización del grafo"),
     ];

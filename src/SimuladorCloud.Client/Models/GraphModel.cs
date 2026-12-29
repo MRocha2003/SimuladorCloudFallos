@@ -50,9 +50,6 @@ public class GraphModel
     /// <summary>Número de nodos operativos.</summary>
     public int OperativeCount => Vertices.Count(v => v.Status == NodeStatus.Operative);
 
-    /// <summary>Número de nodos degradados.</summary>
-    public int DegradedCount => Vertices.Count(v => v.Status == NodeStatus.Degraded);
-
     /// <summary>Número de nodos fallidos.</summary>
     public int FailedCount => Vertices.Count(v => v.Status == NodeStatus.Failed);
 
@@ -68,20 +65,24 @@ public class GraphModel
     public bool EdgeExists(string sourceId, string targetId) =>
         Edges.Any(e => e.SourceId == sourceId && e.TargetId == targetId);
 
+    /// <summary>Obtiene una arista por su ID. Devuelve null si no existe.</summary>
+    public Edge? GetEdge(string id) =>
+        Edges.FirstOrDefault(e => e.Id == id);
+
     /// <summary>
-    /// Obtiene las aristas activas que salen de un nodo: e(vertexId, v),
+    /// Obtiene las aristas que salen de un nodo: e(vertexId, v),
     /// es decir, los componentes de los que el nodo depende.
     /// </summary>
     public IEnumerable<Edge> GetOutgoingEdges(string vertexId) =>
-        Edges.Where(e => e.SourceId == vertexId && e.IsActive);
+        Edges.Where(e => e.SourceId == vertexId);
 
     /// <summary>
-    /// Obtiene las aristas activas que llegan a un nodo: e(u, vertexId),
+    /// Obtiene las aristas que llegan a un nodo: e(u, vertexId),
     /// es decir, las dependencias de otros componentes hacia este nodo.
     /// Son las aristas por las que se propaga un fallo del nodo (IT-3).
     /// </summary>
     public IEnumerable<Edge> GetIncomingEdges(string vertexId) =>
-        Edges.Where(e => e.TargetId == vertexId && e.IsActive);
+        Edges.Where(e => e.TargetId == vertexId);
 
     /// <summary>
     /// Obtiene los nodos que dependen del nodo dado (orígenes de sus aristas
@@ -106,7 +107,7 @@ public class GraphModel
     /// <summary>
     /// Calcula, sin modificar el estado del grafo, los nodos que fallarían
     /// en cascada si falla el nodo dado: todos los que dependen de él directa
-    /// o indirectamente siguiendo las aristas activas entrantes (BFS, O(V+E)).
+    /// o indirectamente siguiendo las aristas entrantes (BFS, O(V+E)).
     /// El nodo de origen no se incluye en el resultado.
     /// </summary>
     public HashSet<string> GetTransitiveDependents(string vertexId)
@@ -114,7 +115,6 @@ public class GraphModel
         var incoming = new Dictionary<string, List<string>>();
         foreach (var e in Edges)
         {
-            if (!e.IsActive) continue;
             if (!incoming.TryGetValue(e.TargetId, out var list))
                 incoming[e.TargetId] = list = new List<string>();
             list.Add(e.SourceId);

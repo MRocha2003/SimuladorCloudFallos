@@ -4,7 +4,7 @@
 @*
     Página de validación funcional de los algoritmos.
     IT-7 · HU-13: los algoritmos se ejecutan sobre las 4 topologías predefinidas
-    y se comparan con la verificación manual (PT-26 a PT-29).
+    y se comparan con los valores de referencia calculados con NetworkX (PT-26 a PT-29).
     IT-8 · HU-15: tiempos medidos en el propio navegador (PT-30 y PT-34).
 *@
 
@@ -15,9 +15,10 @@
         <div>
             <h4 class="mb-1">Validación funcional de los algoritmos</h4>
             <p class="text-muted small mb-0">
-                Ejecuta BFS (cascada), Tarjan (SPOF) y rutas críticas sobre las cuatro topologías
-                predefinidas y compara los resultados con la verificación manual. No modifica la
-                topología abierta en el simulador.
+                Ejecuta BFS inverso (cascada), Tarjan (SPOF) y rutas críticas sobre las cuatro topologías
+                predefinidas y compara automáticamente el conjunto exacto de SPOF y de nodos afectados por
+                cada cascada con valores de referencia calculados con un programa independiente en NetworkX.
+                No modifica la topología abierta en el simulador.
             </p>
         </div>
         <button id="btn-run-validation" class="btn btn-primary" disabled="@_running" @onclick="RunValidation">
@@ -62,7 +63,7 @@
                             <td>@r.TopologyName</td>
                             <td class="text-center">@r.NodeCount / @r.EdgeCount</td>
                             <td class="text-center">@Mark(r.SpofsMatch) @r.DetectedSpofCount / @r.ExpectedSpofCount</td>
-                            <td class="text-center" title="@string.Join("; ", r.CascadeChecks.Select(c => $"{c.Origin}: {c.ActualAffected}/{c.ExpectedAffected}"))">
+                            <td class="text-center" title="@string.Join("; ", r.CascadeChecks.Select(c => $"{c.Origin}: {c.ActualAffected}/{c.ExpectedAffected} nodos"))">
                                 @Mark(r.CascadeMatch) @r.CascadeChecks.Count(c => c.Passed) / @r.CascadeChecks.Count
                             </td>
                             <td class="text-center">@Mark(r.Reproducible)</td>
@@ -86,9 +87,31 @@
             </p>
         }
 
+        <details id="cascade-details" class="mb-2">
+            <summary class="small">Ver los nodos esperados y obtenidos de cada cascada</summary>
+            @foreach (var r in _results)
+            {
+                <h6 class="mt-2 small fw-bold">@r.TopologyName</h6>
+                <table class="table table-sm small cascade-detail-table">
+                    <thead><tr><th>Origen</th><th>Esperados</th><th>Obtenidos</th><th class="text-center">Coinciden</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in r.CascadeChecks)
+                        {
+                            <tr>
+                                <td>@c.Origin</td>
+                                <td>@(c.ExpectedNodes.Count == 0 ? "—" : string.Join(", ", c.ExpectedNodes))</td>
+                                <td>@(c.ActualNodes.Count == 0 ? "—" : string.Join(", ", c.ActualNodes))</td>
+                                <td class="text-center">@Mark(c.Passed)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </details>
+
         <p class="small text-muted">
             Las comprobaciones corresponden a las pruebas de aceptación PT-26 a PT-30 y PT-34.
-            Para la prueba en varios navegadores (HU-15), ejecute esta validación en Chrome, Firefox y Edge.
+            Para la prueba en varios navegadores (HU-15), ejecute esta validación en Chrome, Edge y Brave.
         </p>
     }
 </div>
