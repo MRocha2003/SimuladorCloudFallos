@@ -35,7 +35,7 @@ jobs:
         run: dotnet publish src/SimuladorCloud.Client/SimuladorCloud.Client.csproj -c Release -o publish
 
       - name: Ajustar la ruta base para GitHub Pages
-        run: python3 .github/scripts/ajustar_pages.py publish/wwwroot "/${GITHUB_REPOSITORY#*/}/"
+        run: python3 .github/scripts/ajustar_pages.py "/${GITHUB_REPOSITORY#*/}/"
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5
