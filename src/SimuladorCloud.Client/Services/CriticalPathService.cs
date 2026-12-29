@@ -9,7 +9,12 @@ namespace SimuladorCloud.Client.Services;
 /// punto de entrada (nodo del que ningún otro depende) y llega a una
 /// dependencia final (nodo que no depende de otro). Entre las rutas
 /// candidatas se priorizan las que atraviesan más SPOF y, a igualdad, las
-/// más largas.
+/// más largas; los empates restantes se resuelven por el nombre del punto de
+/// entrada.
+/// Limitación: cuando la topología tiene ciclos, las aristas que se descartan
+/// para romperlos dependen del orden en que se crearon los nodos y las
+/// aristas, por lo que dos topologías equivalentes creadas en distinto orden
+/// pueden producir rutas críticas distintas.
 /// Algoritmo: (1) un DFS descarta las aristas de retroceso para romper los
 /// ciclos; (2) sobre el grafo acíclico resultante se calcula por programación
 /// dinámica, en orden topológico inverso, el camino más largo desde cada nodo;
@@ -53,12 +58,11 @@ public class CriticalPathService
         var index = new Dictionary<string, int>(n);
         for (int i = 0; i < n; i++) index[graph.Vertices[i].Id] = i;
 
-        // Aristas activas de dependencia u → v (u depende de v)
+        // Aristas de dependencia u → v (u depende de v)
         var outgoing = new List<Edge>[n];
         for (int i = 0; i < n; i++) outgoing[i] = new List<Edge>();
         foreach (var e in graph.Edges)
         {
-            if (!e.IsActive) continue;
             if (index.TryGetValue(e.SourceId, out int u) && index.ContainsKey(e.TargetId))
                 outgoing[u].Add(e);
         }
@@ -101,19 +105,16 @@ public class CriticalPathService
 
         // (2) Camino más largo desde cada nodo (el orden posterior ya es topológico inverso)
         var length = new int[n];
-        var weight = new double[n];
         var nextEdge = new Edge?[n];
         foreach (int u in postOrder)
         {
             foreach (var edge in dagEdges[u])
             {
                 int v = index[edge.TargetId];
-                int candLen    = 1 + length[v];
-                double candW   = edge.Weight + weight[v];
-                if (candLen > length[u] || (candLen == length[u] && candW > weight[u]))
+                int candLen = 1 + length[v];
+                if (candLen > length[u])
                 {
                     length[u]   = candLen;
-                    weight[u]   = candW;
                     nextEdge[u] = edge;
                 }
             }
@@ -143,7 +144,6 @@ public class CriticalPathService
                     cur = index[edge.TargetId];
                     path.NodeIds.Add(graph.Vertices[cur].Id);
                 }
-                path.TotalWeight = edges.Sum(e => e.Weight);
                 path.SpofCount   = path.NodeIds.Count(id => graph.GetVertex(id)!.IsSpof);
                 candidates.Add((path, edges, string.Join(">", path.NodeIds)));
             }
@@ -153,7 +153,6 @@ public class CriticalPathService
             .GroupBy(c => c.key).Select(g => g.First())
             .OrderByDescending(c => c.path.SpofCount)
             .ThenByDescending(c => c.path.Length)
-            .ThenByDescending(c => c.path.TotalWeight)
             .ThenBy(c => graph.GetVertex(c.path.NodeIds[0])!.Name, StringComparer.Ordinal)
             .Take(maxPaths)
             .ToList();

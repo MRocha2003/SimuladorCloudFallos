@@ -4,6 +4,7 @@
 @inject TopologyStorageService StorageService
 @inject GraphService GraphService
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Topologías Guardadas — SimuladorCloud</PageTitle>
 
@@ -12,6 +13,20 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 style="color:#1A56A0;">📂 Topologías Guardadas</h2>
         <a href="simulator" class="btn btn-primary">+ Nueva Topología</a>
+    </div>
+
+    <!-- HU-04: importar una topología desde un archivo JSON exportado por el simulador -->
+    <div id="import-card" class="card mb-3">
+        <h6 class="mb-2">Importar topología (JSON)</h6>
+        <InputFile id="import-file" accept=".json,application/json" OnChange="ImportTopology" class="form-control form-control-sm" />
+        <div class="small text-muted mt-1">
+            El archivo se lee en el navegador; no se envía a ningún servidor. La topología importada se guarda
+            como una nueva topología.
+        </div>
+        @if (!string.IsNullOrEmpty(_importError))
+        {
+            <div id="import-error" class="alert alert-danger mt-2 mb-0 py-1 small">@_importError</div>
+        }
     </div>
 
     @if (_loading)
@@ -49,6 +64,11 @@
                                 @onclick="() => LoadTopology(topo.TopologyId)">
                             ▶ Cargar
                         </button>
+                        <button class="btn btn-outline-secondary btn-sm btn-export"
+                                title="Descargar como JSON"
+                                @onclick="() => ExportTopology(topo)">
+                            ⬇ JSON
+                        </button>
                         <button class="btn btn-outline-danger btn-sm"
                                 @onclick="() => DeleteTopology(topo.TopologyId)">
                             🗑
@@ -70,6 +90,10 @@
     private List<GraphModel> _topologies = new();
     private bool   _loading = true;
     private string _message = string.Empty;
+    private string _importError = string.Empty;
+
+    /// <summary>Tamaño máximo aceptado para un archivo de topología (1 MB).</summary>
+    private const long MaxImportBytes = 1024 * 1024;
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,6 +107,34 @@
         if (topo is null) return;
         GraphService.LoadGraph(topo);
         Nav.NavigateTo("simulator");
+    }
+
+    private async Task ExportTopology(GraphModel topo)
+    {
+        var json = StorageService.ExportTopologyJson(topo);
+        var safe = string.Concat(topo.Name.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+        await JS.InvokeVoidAsync("simuladorDownload", $"{safe}.json", json);
+    }
+
+    private async Task ImportTopology(InputFileChangeEventArgs e)
+    {
+        _importError = string.Empty;
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(MaxImportBytes));
+            var graph = StorageService.ImportTopologyJson(await reader.ReadToEndAsync());
+            await StorageService.SaveTopologyAsync(graph);
+            _topologies = await StorageService.GetTopologyListAsync();
+            _message = $"Topología «{graph.Name}» importada ({graph.NodeCount} nodos, {graph.EdgeCount} aristas).";
+        }
+        catch (InvalidDataException ex)
+        {
+            _importError = ex.Message;
+        }
+        catch (IOException)
+        {
+            _importError = "No se pudo leer el archivo (tamaño máximo: 1 MB).";
+        }
     }
 
     private async Task DeleteTopology(string id)

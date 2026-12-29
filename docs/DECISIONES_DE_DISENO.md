@@ -23,7 +23,7 @@ Cada decisión indica el contexto, la alternativa elegida, las alternativas desc
 - **Contexto:** QuikGraph ofrece estructuras y algoritmos genéricos.
 - **Decisión:** implementar BFS, Tarjan y rutas críticas sobre el propio modelo (`GraphModel`) con listas de adyacencia.
 - **Motivos:** control explícito de la complejidad O(V+E), resultados deterministas (orden estable de recorrido), cálculo del impacto de cada SPOF y menor tamaño de descarga en WebAssembly.
-- **Consecuencias:** la referencia a QuikGraph puede retirarse en una versión futura sin afectar la funcionalidad.
+- **Consecuencias:** la referencia a QuikGraph se retiró del proyecto (sin efecto en la funcionalidad).
 
 ## DD-04 · Persistencia en `localStorage` a través de `IKeyValueStore`
 

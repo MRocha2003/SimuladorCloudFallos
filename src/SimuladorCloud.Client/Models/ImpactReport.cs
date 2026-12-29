@@ -65,7 +65,9 @@ public class ImpactReport
 
         if (Type == SimulationType.CascadeFailure)
         {
-            sb.AppendLine($"NODO INICIAL DEL FALLO: {OriginName}");
+            sb.AppendLine(OriginName.Contains(", ")
+                ? $"NODOS INICIALES DEL FALLO: {OriginName}"
+                : $"NODO INICIAL DEL FALLO: {OriginName}");
             sb.AppendLine($"NODOS AFECTADOS: {AffectedCount} de {TotalNodes} ({AffectedPercent.ToString("F1", inv)}% del sistema)");
             sb.AppendLine(IsCriticalImpact ? "NIVEL DE IMPACTO: CRÍTICO (más del 50% del sistema)" : "NIVEL DE IMPACTO: no crítico");
             foreach (var name in AffectedNames) sb.AppendLine($"  - {name}");

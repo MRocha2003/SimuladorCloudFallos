@@ -24,18 +24,6 @@ public class Edge
     public string TargetId { get; set; } = string.Empty;
 
     /// <summary>
-    /// Peso de la arista utilizado en el análisis de rutas críticas.
-    /// Valor por defecto: 1.0
-    /// </summary>
-    public double Weight { get; set; } = 1.0;
-
-    /// <summary>
-    /// Indica si la arista está activa en la simulación actual.
-    /// Una arista inactiva no participa en la propagación de cascadas.
-    /// </summary>
-    public bool IsActive { get; set; } = true;
-
-    /// <summary>
     /// Indica si esta arista forma parte de una ruta de propagación
     /// de cascada activa en la simulación actual.
     /// </summary>
@@ -71,8 +59,6 @@ public class Edge
         Id            = Id,
         SourceId      = SourceId,
         TargetId      = TargetId,
-        Weight        = Weight,
-        IsActive      = IsActive,
         IsCascadePath  = IsCascadePath,
         IsCriticalPath = IsCriticalPath
     };

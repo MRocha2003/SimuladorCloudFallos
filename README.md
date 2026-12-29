@@ -42,8 +42,10 @@ funciona **sin conexión**.
 | Bootstrap | 5.3 (copia local) | Estilos base de la interfaz |
 | xUnit · bUnit · coverlet | 2.9 · 1.31 · 6.0 | Pruebas unitarias, de componentes y cobertura |
 
-`QuikGraph 2.5` sigue referenciado, pero los algoritmos están implementados directamente
-(véase [decisiones de diseño](docs/DECISIONES_DE_DISENO.md)).
+Los algoritmos de grafos están implementados directamente sobre listas de adyacencia, sin
+bibliotecas externas (véase [decisiones de diseño](docs/DECISIONES_DE_DISENO.md)).
+Los valores de referencia de la validación se calculan con un oráculo independiente en
+NetworkX: [`docs/oraculo/oraculo_networkx.py`](docs/oraculo/oraculo_networkx.py).
 
 ---
 

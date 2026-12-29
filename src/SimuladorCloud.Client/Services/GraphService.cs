@@ -125,7 +125,7 @@ public partial class GraphService
     /// HU-02 — Criterios de aceptación 1, 4.
     /// </summary>
     /// <returns>La arista creada, o null si la validación falla.</returns>
-    public Edge? AddEdge(string sourceId, string targetId, double weight = 1.0)
+    public Edge? AddEdge(string sourceId, string targetId)
     {
         if (ValidateEdge(sourceId, targetId) != EdgeValidation.Valid)
             return null;
@@ -133,14 +133,34 @@ public partial class GraphService
         var edge = new Edge
         {
             SourceId = sourceId,
-            TargetId = targetId,
-            Weight   = weight,
-            IsActive = true
+            TargetId = targetId
         };
         _graph.Edges.Add(edge);
         _graph.UpdatedAt = DateTime.UtcNow;
         NotifyChange();
         return edge;
+    }
+
+    /// <summary>
+    /// Modifica el origen y el destino de una arista existente, con las mismas
+    /// validaciones que al crearla (sin auto-bucles ni duplicados).
+    /// HU-02 — Criterio de aceptación 2 (modificar dependencias, RF-03).
+    /// </summary>
+    /// <returns>El resultado de la validación; la arista solo cambia si es <see cref="EdgeValidation.Valid"/>.</returns>
+    public EdgeValidation UpdateEdge(string edgeId, string sourceId, string targetId)
+    {
+        var edge = _graph.GetEdge(edgeId);
+        if (edge is null) return EdgeValidation.MissingEdge;
+        if (edge.SourceId == sourceId && edge.TargetId == targetId) return EdgeValidation.Valid;
+
+        var validation = ValidateEdge(sourceId, targetId);
+        if (validation != EdgeValidation.Valid) return validation;
+
+        edge.SourceId = sourceId;
+        edge.TargetId = targetId;
+        _graph.UpdatedAt = DateTime.UtcNow;
+        NotifyChange();
+        return EdgeValidation.Valid;
     }
 
     /// <summary>

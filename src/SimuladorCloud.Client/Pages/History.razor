@@ -1,0 +1,92 @@
+@page "/history"
+@inject TopologyStorageService StorageService
+
+@*
+    Historial de simulaciones guardado en localStorage (clave simulador_results).
+    IT-2 · RF-10: persistencia de resultados entre sesiones; se conservan los 50 más recientes.
+*@
+
+<PageTitle>Historial de simulaciones — SimuladorCloud</PageTitle>
+
+<div style="max-width:960px; margin:32px auto; padding:0 24px;">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 style="color:#1A56A0;">🕘 Historial de simulaciones</h2>
+        @if (_results.Count > 0)
+        {
+            <button id="btn-clear-history" class="btn btn-outline-danger btn-sm" @onclick="ClearHistory">🗑 Borrar historial</button>
+        }
+    </div>
+    <p class="small text-muted mb-3">
+        Cada simulación de cascada y cada análisis de SPOF se guarda en el almacenamiento local de este
+        navegador (se conservan los 50 más recientes). El historial se mantiene al cerrar el navegador y se
+        pierde si se borran los datos del sitio.
+    </p>
+
+    @if (_loading)
+    {
+        <div style="text-align:center; padding:40px; color:#718096;">Cargando historial...</div>
+    }
+    else if (_results.Count == 0)
+    {
+        <div id="history-empty" class="card" style="text-align:center; padding:40px;">
+            <h5 style="color:#4A5568;">Aún no hay simulaciones guardadas</h5>
+            <p style="color:#718096; font-size:0.875rem;">Ejecute una simulación en el simulador para verla aquí.</p>
+            <a href="simulator" class="btn btn-primary mt-2">Ir al Simulador</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table id="history-table" class="table table-sm align-middle small">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Topología</th>
+                        <th>Tipo</th>
+                        <th>Origen del fallo</th>
+                        <th class="text-center">Afectados</th>
+                        <th class="text-center">SPOF</th>
+                        <th class="text-end">Tiempo (ms)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _results)
+                    {
+                        <tr class="history-row">
+                            <td>@r.Timestamp.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@r.TopologyName</td>
+                            <td>@(r.Type == SimulationType.CascadeFailure ? "Cascada" : "Análisis de SPOF")</td>
+                            <td>@(r.OriginNames.Count == 0 ? "—" : string.Join(", ", r.OriginNames))</td>
+                            <td class="text-center" title="@string.Join(", ", r.AffectedNames)">@AffectedText(r)</td>
+                            <td class="text-center" title="@string.Join(", ", r.SpofNames)">@r.SpofList.Count</td>
+                            <td class="text-end">@r.ExecutionTimeMs.ToString("F2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<SimulationResult> _results = new();
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _results = await StorageService.GetResultListAsync();
+        _loading = false;
+    }
+
+    private static string AffectedText(SimulationResult r) =>
+        r.Type == SimulationType.CascadeFailure
+            ? $"{r.AffectedCount} de {r.TotalNodes} ({r.AffectedPercent:F1}%)"
+            : "—";
+
+    private async Task ClearHistory()
+    {
+        await StorageService.ClearResultsAsync();
+        _results = new();
+    }
+}

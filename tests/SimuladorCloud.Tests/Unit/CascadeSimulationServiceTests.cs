@@ -115,19 +115,6 @@ public class CascadeSimulationServiceTests
     }
 
     [Fact]
-    public void AristaInactiva_NoPropagaElFallo()
-    {
-        var (graph, a, b, c) = TestGraphs.Chain();
-        graph.Graph.Edges.Single(e => e.SourceId == b.Id).IsActive = false; // B→C inactiva
-        var sim = new CascadeSimulationService(graph);
-
-        var result = sim.SimulateCascade(c.Id);
-
-        Assert.Equal(0, result.AffectedCount);
-        Assert.Equal(NodeStatus.Operative, b.Status);
-    }
-
-    [Fact]
     public void GrafoConCiclo_TerminaYMarcaCadaNodoUnaVez()
     {
         var graph = new GraphService();
@@ -177,5 +164,46 @@ public class CascadeSimulationServiceTests
         var resumen = result.GenerateSummary();
 
         Assert.Contains("NODOS AFECTADOS: 2", resumen);
+    }
+
+    // ── HU-05 · RF-04: fallos simultáneos en varios nodos ───────────────────
+
+    [Fact]
+    public void FallosMultiples_PropaganDesdeTodosLosOrigenes()
+    {
+        var (graph, a, b, c) = TestGraphs.Chain();
+        var d = graph.AddVertex("D", NodeType.Service);
+        var e = graph.AddVertex("E", NodeType.Database);
+        graph.AddEdge(d.Id, e.Id);
+        var sim = new CascadeSimulationService(graph);
+
+        var result = sim.SimulateCascade(new[] { c.Id, e.Id });
+
+        Assert.Equal(new[] { c.Id, e.Id }, result.FailureOrigins);
+        Assert.Equal(c.Id, result.FailureOrigin);
+        Assert.Equal(new[] { a.Id, b.Id, d.Id }.OrderBy(x => x), result.AffectedNodes.OrderBy(x => x));
+        Assert.All(graph.Graph.Vertices, v => Assert.Equal(NodeStatus.Failed, v.Status));
+    }
+
+    [Fact]
+    public void FallosMultiples_UnOrigenQueDependeDeOtro_NoSeCuentaComoAfectado()
+    {
+        var (graph, a, b, c) = TestGraphs.Chain();
+
+        var result = new CascadeSimulationService(graph).SimulateCascade(new[] { c.Id, a.Id, c.Id });
+
+        Assert.Equal(new[] { c.Id, a.Id }, result.FailureOrigins);   // sin duplicados
+        Assert.Equal(new[] { b.Id }, result.AffectedNodes);
+    }
+
+    [Fact]
+    public void FallosMultiples_OrigenesInexistentes_NoModificanElGrafo()
+    {
+        var (graph, _, _, _) = TestGraphs.Chain();
+
+        var result = new CascadeSimulationService(graph).SimulateCascade(new[] { "no-existe" });
+
+        Assert.Equal(0, result.AffectedCount);
+        Assert.All(graph.Graph.Vertices, v => Assert.Equal(NodeStatus.Operative, v.Status));
     }
 }

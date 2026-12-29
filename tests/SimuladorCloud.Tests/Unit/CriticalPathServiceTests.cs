@@ -23,7 +23,6 @@ public class CriticalPathServiceTests
         var path = Assert.Single(paths);
         Assert.Equal(new[] { a.Id, b.Id, c.Id }, path.NodeIds);
         Assert.Equal(2, path.Length);
-        Assert.Equal(2.0, path.TotalWeight, 2);
         Assert.All(graph.Graph.Edges, e => Assert.True(e.IsCriticalPath));
         Assert.Single(graph.Graph.CriticalPaths);
     }
@@ -78,17 +77,6 @@ public class CriticalPathServiceTests
                 Assert.True(graph.Graph.EdgeExists(u, v));
         }
         Assert.Equal("Entrada>A>B>C>D", Names(graph, paths[0]));
-    }
-
-    [Fact]
-    public void AristaInactiva_NoFormaParteDeLasRutas()
-    {
-        var (graph, a, b, _) = TestGraphs.Chain();
-        graph.Graph.Edges.Single(e => e.SourceId == b.Id).IsActive = false;   // B→C inactiva
-
-        var path = Assert.Single(new CriticalPathService(graph).FindCriticalPaths());
-
-        Assert.Equal(new[] { a.Id, b.Id }, path.NodeIds);
     }
 
     [Fact]
@@ -162,5 +150,55 @@ public class CriticalPathServiceTests
 
         edge.IsCascadePath = true;   // la cascada tiene prioridad visual
         Assert.Equal("#E53E3E", edge.StrokeColor);
+    }
+
+    // ── PT-17: rutas esperadas y su orden de selección ──────────────────────
+
+    [Fact]
+    public void TopologiaPequena_SeleccionaLasRutasEsperadasEnOrden()
+    {
+        var graph = new GraphService();
+        graph.LoadPredefinedTopology(0);
+        new SpofDetectionService(graph).DetectSpofs();
+
+        var paths = new CriticalPathService(graph).FindCriticalPaths();
+
+        // Desde el único punto de entrada (API Gateway) hay una candidata por
+        // cada dependencia directa; ninguna atraviesa el SPOF (Cache Service),
+        // ambas tienen longitud 3 y se mantiene el orden de las dependencias.
+        Assert.Equal(new[]
+        {
+            "API Gateway>Auth Service>Load Balancer>User DB",
+            "API Gateway>Product Service>Load Balancer>User DB"
+        }, paths.Select(p => Names(graph, p)));
+        Assert.All(paths, p => Assert.Equal(3, p.Length));
+        Assert.All(paths, p => Assert.Equal(0, p.SpofCount));
+    }
+
+    [Fact]
+    public void ConCiclos_ElResultadoDependeDelOrdenDeCreacion()
+    {
+        // Misma topología (Entrada → A → B → C → A) creada en dos órdenes distintos.
+        var g1 = new GraphService();
+        var e1 = g1.AddVertex("Entrada", NodeType.API);
+        var a1 = g1.AddVertex("A", NodeType.Service);
+        var b1 = g1.AddVertex("B", NodeType.Service);
+        var c1 = g1.AddVertex("C", NodeType.Service);
+        g1.AddEdge(e1.Id, a1.Id); g1.AddEdge(a1.Id, b1.Id); g1.AddEdge(b1.Id, c1.Id); g1.AddEdge(c1.Id, a1.Id);
+
+        var g2 = new GraphService();
+        var c2 = g2.AddVertex("C", NodeType.Service);
+        var b2 = g2.AddVertex("B", NodeType.Service);
+        var a2 = g2.AddVertex("A", NodeType.Service);
+        var e2 = g2.AddVertex("Entrada", NodeType.API);
+        g2.AddEdge(c2.Id, a2.Id); g2.AddEdge(b2.Id, c2.Id); g2.AddEdge(a2.Id, b2.Id); g2.AddEdge(e2.Id, a2.Id);
+
+        var p1 = new CriticalPathService(g1).FindCriticalPaths();
+        var p2 = new CriticalPathService(g2).FindCriticalPaths();
+
+        // Limitación documentada (sección 1.4.3): la arista descartada para romper
+        // el ciclo depende del orden del recorrido DFS.
+        Assert.Equal(new[] { "Entrada>A>B>C" }, p1.Select(p => Names(g1, p)));
+        Assert.Equal("C>A>B", Names(g2, p2[0]));
     }
 }

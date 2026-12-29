@@ -16,9 +16,6 @@ public class CriticalPath
     /// <summary>Longitud de la ruta en número de aristas (saltos de dependencia).</summary>
     public int Length => Math.Max(0, NodeIds.Count - 1);
 
-    /// <summary>Suma de los pesos de las aristas de la ruta.</summary>
-    public double TotalWeight { get; set; }
-
     /// <summary>Número de SPOF que atraviesa la ruta.</summary>
     public int SpofCount { get; set; }
 }

@@ -36,7 +36,9 @@ public class ReportService
             Timestamp        = result.Timestamp,
             TotalNodes       = graph.NodeCount,
             TotalEdges       = graph.EdgeCount,
-            OriginName       = string.IsNullOrEmpty(result.FailureOrigin) ? string.Empty : Name(result.FailureOrigin),
+            OriginName       = result.FailureOrigins.Count > 1
+                                   ? string.Join(", ", result.FailureOrigins.Select(Name))
+                                   : string.IsNullOrEmpty(result.FailureOrigin) ? string.Empty : Name(result.FailureOrigin),
             AffectedNames    = result.AffectedNodes.Select(Name).OrderBy(n => n).ToList(),
             AffectedPercent  = result.AffectedPercent,
             IsCriticalImpact = result.IsCriticalImpact,

@@ -29,9 +29,6 @@ public enum NodeStatus
     /// <summary>El componente funciona con normalidad.</summary>
     Operative,
 
-    /// <summary>El componente funciona con degradación de rendimiento.</summary>
-    Degraded,
-
     /// <summary>El componente ha fallado y está fuera de servicio.</summary>
     Failed
 }
@@ -41,13 +38,13 @@ public enum NodeStatus
 /// </summary>
 public enum SimulationType
 {
-    /// <summary>Simulación de propagación de fallos en cascada mediante BFS/DFS.</summary>
+    /// <summary>Simulación de propagación de fallos en cascada mediante BFS en sentido inverso a las dependencias.</summary>
     CascadeFailure,
 
     /// <summary>Análisis de Puntos Únicos de Fallo (SPOFs) mediante algoritmo de Tarjan.</summary>
     SpofAnalysis,
 
-    /// <summary>Identificación de rutas críticas por centralidad de intermediación.</summary>
+    /// <summary>Identificación de rutas críticas (cadena de dependencias más larga).</summary>
     CriticalPath
 }
 
@@ -66,5 +63,8 @@ public enum EdgeValidation
     SelfLoop,
 
     /// <summary>Ya existe una arista con el mismo origen y destino.</summary>
-    Duplicate
+    Duplicate,
+
+    /// <summary>La arista que se intenta modificar no existe.</summary>
+    MissingEdge
 }

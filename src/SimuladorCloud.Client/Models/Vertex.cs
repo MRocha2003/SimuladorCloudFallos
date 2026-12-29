@@ -40,7 +40,6 @@ public class Vertex
     public string StatusColor => Status switch
     {
         NodeStatus.Operative => "#2F855A",  // verde
-        NodeStatus.Degraded  => "#D69E2E",  // amarillo
         NodeStatus.Failed    => "#E53E3E",  // rojo
         _                    => "#718096"   // gris
     };
