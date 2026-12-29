@@ -17,7 +17,7 @@ self.addEventListener('fetch', event => {
         const cache = await caches.open(CACHE);
         try {
             const response = await fetch(request);
-            if (response.ok) cache.put(request, response.clone());
+            if (response.ok) await cache.put(request, response.clone());
             return response;
         } catch (error) {
             const cached = await cache.match(request)
